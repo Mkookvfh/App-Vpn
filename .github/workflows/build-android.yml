@@ -32,8 +32,8 @@ jobs:
           ]:
               if path.exists():
                   text = path.read_text()
-                  text = re.sub(r"(?m)(compileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
-                  text = re.sub(r"(?m)(compileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
+                  text = re.sub(r"(?m)(compileSdkVersion\s+)(?:flutter\.compileSdkVersion|[0-9]+)", r"\g<1>36", text)
+                  text = re.sub(r"(?m)(compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)", r"\g<1>36", text)
                   path.write_text(text)
       - name: Install app source and dependencies
         run: |
@@ -55,8 +55,8 @@ jobs:
                   text = path.read_text()
               except (UnicodeDecodeError, OSError):
                   continue
-              updated = re.sub(r"(?m)(compileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
-              updated = re.sub(r"(?m)(compileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", updated)
+              updated = re.sub(r"(?m)(compileSdkVersion\s+)(?:flutter\.compileSdkVersion|[0-9]+)", r"\g<1>36", text)
+              updated = re.sub(r"(?m)(compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)", r"\g<1>36", updated)
               if updated != text:
                   path.write_text(updated)
                   changed.append(str(path))
