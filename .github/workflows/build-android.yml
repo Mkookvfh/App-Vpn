@@ -21,31 +21,49 @@ jobs:
           cache: true
       - name: Generate Android project
         run: flutter create --platforms=android --org com.cart3r --project-name cart3r_vpn build_host
-      - name: Set Android compile SDK
+      - name: Set app compile SDK
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          paths = [
+          import re
+          for path in [
               Path("build_host/android/app/build.gradle.kts"),
               Path("build_host/android/app/build.gradle"),
-          ]
-          found = False
-          for path in paths:
+          ]:
               if path.exists():
                   text = path.read_text()
-                  text = text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
-                  text = text.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
+                  text = re.sub(r"(?m)(compileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
+                  text = re.sub(r"(?m)(compileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
                   path.write_text(text)
-                  found = True
-          if not found:
-              raise SystemExit("Could not find generated app Gradle file")
-          PY
-      - name: Install app source
+      - name: Install app source and dependencies
         run: |
           cp pubspec.yaml build_host/pubspec.yaml
           cp lib/main.dart build_host/lib/main.dart
           cd build_host
           flutter pub get
+      - name: Force Android plugin dependencies to compile SDK 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / ".pub-cache/hosted/pub.dev"
+          if not cache.exists():
+              raise SystemExit("Pub cache not found")
+          changed = []
+          for path in cache.glob("*/android/build.gradle*"):
+              try:
+                  text = path.read_text()
+              except (UnicodeDecodeError, OSError):
+                  continue
+              updated = re.sub(r"(?m)(compileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", text)
+              updated = re.sub(r"(?m)(compileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|[0-9]+)", r"\\g<1>36", updated)
+              if updated != text:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          print("Updated plugin Gradle files:", len(changed))
+          for item in changed:
+              print(item)
+          PY
       - name: Build debug APK
         run: cd build_host && flutter build apk --debug
       - uses: actions/upload-artifact@v4
