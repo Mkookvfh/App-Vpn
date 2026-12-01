@@ -21,6 +21,25 @@ jobs:
           cache: true
       - name: Generate Android project
         run: flutter create --platforms=android --org com.cart3r --project-name cart3r_vpn build_host
+      - name: Set Android compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          paths = [
+              Path("build_host/android/app/build.gradle.kts"),
+              Path("build_host/android/app/build.gradle"),
+          ]
+          found = False
+          for path in paths:
+              if path.exists():
+                  text = path.read_text()
+                  text = text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+                  text = text.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
+                  path.write_text(text)
+                  found = True
+          if not found:
+              raise SystemExit("Could not find generated app Gradle file")
+          PY
       - name: Install app source
         run: |
           cp pubspec.yaml build_host/pubspec.yaml
