@@ -329,14 +329,32 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: connecting ? null : addConfig,
-                      icon: const Icon(Icons.paste),
-                      label: const Text('PASTE .CONF'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 48),
-                        side: const BorderSide(color: red),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: connecting ? null : importConfig,
+                            icon: const Icon(Icons.folder_open),
+                            label: const Text('IMPORT .CONF'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 48),
+                              side: const BorderSide(color: red),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: connecting ? null : addConfig,
+                            icon: const Icon(Icons.paste),
+                            label: const Text('PASTE'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 48),
+                              side: const BorderSide(color: red),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     const Text(
