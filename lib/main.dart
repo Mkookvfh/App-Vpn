@@ -190,7 +190,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
               ),
               const SizedBox(height: 10),
               const Text(
-                'Your network.\\nYour control.',
+                'Your network.\nYour control.',
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 22),
