@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_wireguard_tunnel/flutter_wireguard_tunnel.dart';
 
 void main() => runApp(const Cart3rApp());
 
 const red = Color(0xFFFF334B);
 const bg = Color(0xFF08090C);
 const panel = Color(0xFF14151B);
+const tunnel = WireGuardTunnel();
 
 class Cart3rApp extends StatelessWidget {
   const Cart3rApp({super.key});
@@ -31,18 +33,17 @@ class Cart3rHome extends StatefulWidget {
 class _Cart3rHomeState extends State<Cart3rHome> {
   final configController = TextEditingController();
   String configName = 'No configuration added';
-  String message = 'Paste a WireGuard config to prepare your profile.';
+  String message = 'Add a WireGuard .conf profile to connect to your server.';
   String? config;
-
-  bool validateConfig(String text) {
-    return text.contains('[Interface]') &&
-        text.contains('[Peer]') &&
-        text.contains('PrivateKey') &&
-        text.contains('PublicKey') &&
-        text.contains('Endpoint');
-  }
+  bool connected = false;
+  bool connecting = false;
 
   Future<void> addConfig() async {
+    if (connected || connecting) {
+      setState(() => message = 'Disconnect the tunnel before changing profiles.');
+      return;
+    }
+
     configController.text = config ?? '';
     final accepted = await showDialog<bool>(
       context: context,
@@ -76,19 +77,77 @@ class _Cart3rHomeState extends State<Cart3rHome> {
       ),
     );
 
-    if (accepted != true) return;
+    if (accepted != true || !mounted) return;
     final text = configController.text.trim();
-    if (!validateConfig(text)) {
-      setState(() => message =
-          'Config incomplete. Check [Interface], [Peer], PrivateKey, PublicKey and Endpoint.');
+    try {
+      final parsed = WireGuardConfig.parse(text);
+      final problem = parsed.validate();
+      if (problem != null) throw FormatException(problem);
+      setState(() {
+        config = text;
+        configName = 'WireGuard profile (memory only)';
+        message = 'Profile ready. Tap Connect and approve the Android VPN prompt.';
+      });
+    } on FormatException catch (error) {
+      setState(() => message = 'Config not ready: ${error.message}');
+    }
+  }
+
+  Future<void> toggleConnection() async {
+    if (connecting) return;
+    if (!connected && config == null) {
+      setState(() => message = 'Add an authorized WireGuard .conf profile first.');
       return;
     }
+
     setState(() {
-      config = text;
-      configName = 'WireGuard profile (in memory)';
-      message =
-          'Profile prepared in memory. VPN tunnel is not enabled in this starter build.';
+      connecting = true;
+      message = connected ? 'Stopping the VPN tunnel…' : 'Preparing the VPN tunnel…';
     });
+
+    try {
+      if (connected) {
+        await tunnel.stop();
+        if (mounted) {
+          setState(() {
+            connected = false;
+            message = 'VPN tunnel disconnected.';
+          });
+        }
+      } else {
+        final profile = WireGuardConfig.parse(config!);
+        final permitted = await tunnel.prepare();
+        if (!permitted) {
+          if (mounted) {
+            setState(() => message = 'VPN permission was not approved.');
+          }
+          return;
+        }
+
+        await tunnel.start(profile);
+        final state = await tunnel.state();
+        if (state != WireGuardState.up) {
+          throw const WireGuardException('failed', 'The tunnel did not start.');
+        }
+        if (mounted) {
+          setState(() {
+            connected = true;
+            message =
+                'Tunnel started. The server must accept this profile for traffic to pass.';
+          });
+        }
+      }
+    } on WireGuardException catch (error) {
+      if (mounted) setState(() => message = 'VPN error: ${error.message}');
+    } on FormatException catch (error) {
+      if (mounted) setState(() => message = 'Config error: ${error.message}');
+    } catch (_) {
+      if (mounted) {
+        setState(() => message = 'Could not change the VPN tunnel. Check the profile and try again.');
+      }
+    } finally {
+      if (mounted) setState(() => connecting = false);
+    }
   }
 
   @override
@@ -113,7 +172,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                 builder: (_) => const AlertDialog(
                   title: Text('CART3R VPN'),
                   content: Text(
-                    'VPN client starter. A valid VPN server and native tunnel integration are required. This build does not create free internet or establish a VPN tunnel yet.',
+                    'This Android app can start a WireGuard tunnel from a valid .conf profile. You need an authorized VPN server. A started tunnel does not by itself confirm that the server is reachable or that internet traffic is routed.',
                   ),
                 ),
               ),
@@ -131,7 +190,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
               ),
               const SizedBox(height: 10),
               const Text(
-                'Your network.\nYour control.',
+                'Your network.\\nYour control.',
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 22),
@@ -140,7 +199,9 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                 decoration: BoxDecoration(
                   color: panel,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: red.withOpacity(.55)),
+                  border: Border.all(
+                    color: connected ? Colors.greenAccent : red.withOpacity(.55),
+                  ),
                 ),
                 child: Column(
                   children: [
@@ -149,18 +210,29 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                       height: 104,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: red.withOpacity(.08),
-                        border: Border.all(color: red),
+                        color: (connected ? Colors.greenAccent : red).withOpacity(.08),
+                        border: Border.all(
+                          color: connected ? Colors.greenAccent : red,
+                        ),
                       ),
-                      child: const Icon(Icons.lock_outline, size: 48, color: red),
+                      child: Icon(
+                        connected ? Icons.shield : Icons.lock_outline,
+                        size: 48,
+                        color: connected ? Colors.greenAccent : red,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'NOT CONNECTED',
+                    Text(
+                      connecting
+                          ? 'CONNECTING'
+                          : connected
+                              ? 'TUNNEL ACTIVE'
+                              : 'NOT CONNECTED',
                       style: TextStyle(
-                          color: red,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5),
+                        color: connected ? Colors.greenAccent : red,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -173,9 +245,17 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton(
-                        onPressed: null,
-                        style: FilledButton.styleFrom(backgroundColor: red),
-                        child: const Text('CONNECT — NOT AVAILABLE YET'),
+                        onPressed: connecting ? null : toggleConnection,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: connected ? Colors.green.shade700 : red,
+                        ),
+                        child: connecting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(connected ? 'DISCONNECT' : 'CONNECT'),
                       ),
                     ),
                   ],
@@ -209,7 +289,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: addConfig,
+                      onPressed: connecting ? null : addConfig,
                       icon: const Icon(Icons.paste),
                       label: const Text('PASTE .CONF'),
                       style: OutlinedButton.styleFrom(
@@ -219,7 +299,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Config contains a private key. Keep it secret. Profile is held in memory only.',
+                      'A .conf file can contain private keys. It stays in memory only in this app. Do not share it.',
                       style: TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
@@ -228,7 +308,7 @@ class _Cart3rHomeState extends State<Cart3rHome> {
               const SizedBox(height: 20),
               const Center(
                 child: Text(
-                  'CART3R VPN • ANDROID STARTER 0.1',
+                  'CART3R VPN • ANDROID',
                   style: TextStyle(
                       color: Colors.white30, fontSize: 10, letterSpacing: 1),
                 ),
