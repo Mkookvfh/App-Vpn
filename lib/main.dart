@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_wireguard_tunnel/flutter_wireguard_tunnel.dart';
 
@@ -90,6 +93,44 @@ class _Cart3rHomeState extends State<Cart3rHome> {
       });
     } on FormatException catch (error) {
       setState(() => message = 'Config not ready: ${error.message}');
+    }
+  }
+
+  Future<void> importConfig() async {
+    if (connected || connecting) {
+      setState(() => message = 'Disconnect the tunnel before changing profiles.');
+      return;
+    }
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['conf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final file = result.files.single;
+      if (file.size > 64 * 1024) {
+        setState(() => message = 'Config file is too large (maximum 64 KB).');
+        return;
+      }
+      final bytes = file.bytes;
+      if (bytes == null) {
+        setState(() => message = 'Could not read the selected config file.');
+        return;
+      }
+      final text = utf8.decode(bytes).replaceFirst('\uFEFF', '').trim();
+      final parsed = WireGuardConfig.parse(text);
+      final problem = parsed.validate();
+      if (problem != null) throw FormatException(problem);
+      setState(() {
+        config = text;
+        configName = file.name;
+        message = 'Profile imported. Tap Connect and approve the Android VPN prompt.';
+      });
+    } on FormatException catch (error) {
+      if (mounted) setState(() => message = 'Config not ready: \${error.message}');
+    } catch (_) {
+      if (mounted) setState(() => message = 'Could not import that .conf file.');
     }
   }
 
