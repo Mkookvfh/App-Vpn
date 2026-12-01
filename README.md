@@ -4,12 +4,12 @@ Flutter Android VPN client for authorized WireGuard servers.
 
 ## Connect
 
-1. Get a WireGuard `.conf` profile from a VPN server you are allowed to use. This app does not provide a VPN server.
+1. Copy your authorized WireGuard `.conf` file to the Android phone (for example, its Downloads folder).
 2. Build and install the Android APK.
-3. In CART3R VPN, choose **PASTE .CONF** and paste the profile.
+3. In CART3R VPN, choose **IMPORT .CONF** and select the profile. You can also paste the profile.
 4. Tap **CONNECT** and approve Android's VPN permission prompt.
 
-The app uses the WireGuard tunnel library and keeps the pasted profile in memory only. A tunnel starting does not guarantee the server is reachable or that internet traffic is routed; the profile and server must be configured for that. Treat the profile as secret because it can contain a private key. Never commit or share it.
+The app does not provide a VPN server. It parses one WireGuard peer and keeps the selected profile in memory only; it does not add the profile or its private key to the repository. Treat the profile as secret. A tunnel starting does not guarantee the server is reachable or that internet traffic is routed as expected.
 
 ## Build APK with GitHub Actions
 
