@@ -1,0 +1,36 @@
+name: Build CART3R VPN APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.cart3r --project-name cart3r_vpn build_host
+      - name: Install app source
+        run: |
+          cp pubspec.yaml build_host/pubspec.yaml
+          cp lib/main.dart build_host/lib/main.dart
+          cd build_host
+          flutter pub get
+      - name: Build debug APK
+        run: cd build_host && flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cart3r-vpn-debug-apk
+          path: build_host/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
